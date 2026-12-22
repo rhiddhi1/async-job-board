@@ -1,0 +1,125 @@
+openapi: 3.1.0
+info:
+  title: Async Job Board API
+  version: 1.0.0
+  description: REST API for recruiters to publish jobs and applicants to submit applications.
+servers:
+  - url: http://localhost:3000/api/v1
+paths:
+  /auth/register:
+    post:
+      summary: Register an applicant or recruiter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10 }
+                role: { type: string, enum: [applicant, recruiter] }
+                companyName: { type: string, description: Required for recruiter registration }
+      responses:
+        "201": { description: User and access/refresh tokens created }
+        "400": { description: Invalid input }
+        "409": { description: Email already registered }
+  /auth/login:
+    post:
+      summary: Exchange credentials for access and refresh tokens
+      responses:
+        "200": { description: Token pair returned }
+        "401": { description: Invalid credentials }
+  /auth/refresh:
+    post:
+      summary: Rotate a refresh token
+      responses:
+        "200": { description: Rotated token pair returned }
+        "401": { description: Refresh token invalid, revoked, or expired }
+  /jobs:
+    get:
+      summary: List open jobs with optional location and cursor filters
+      parameters:
+        - in: query
+          name: location
+          schema: { type: string }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - in: query
+          name: cursor
+          schema: { type: string }
+      responses:
+        "200": { description: Job page and next cursor }
+    post:
+      summary: Create a job (recruiter or admin)
+      security: [{ bearerAuth: [] }]
+      responses:
+        "201": { description: Job created }
+        "403": { description: Company membership required }
+  /jobs/{jobId}:
+    patch:
+      summary: Update or close a job (company recruiter or admin)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Updated job }
+  /applications:
+    post:
+      summary: Apply to an open job with a PDF resume (up to 3 MB)
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [jobId, resume]
+              properties:
+                jobId: { type: string, format: uuid }
+                resume: { type: string, format: binary }
+      responses:
+        "201": { description: Application created and confirmation event queued }
+        "409": { description: Candidate already applied to this job }
+        "400": { description: Invalid PDF or oversized file }
+  /applications/mine:
+    get:
+      summary: List the authenticated applicant's applications
+      security: [{ bearerAuth: [] }]
+      responses:
+        "200": { description: Applicant application list }
+  /applications/job/{jobId}:
+    get:
+      summary: List applications to a job managed by the recruiter
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: Application list }
+  /applications/{applicationId}/resume:
+    get:
+      summary: Download a resume as the applicant or a recruiter for the job's company
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: applicationId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200": { description: PDF resume, content: { application/pdf: {} } }
+        "404": { description: Resume not found or access denied }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
