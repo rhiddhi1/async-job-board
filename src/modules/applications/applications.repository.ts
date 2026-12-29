@@ -34,7 +34,7 @@ export async function submitApplication(pool: Pool, applicantId: string, jobId: 
 
 export async function listMyApplications(pool: Pool, applicantId: string) {
   const result = await pool.query(
-    `SELECT a.id, a.job_id, j.title AS job_title, c.name AS company_name, a.resume_filename, a.status, a.created_at, a.updated_at
+    `SELECT a.id, a.job_id, j.title AS job_title, j.status AS job_status, c.name AS company_name, a.resume_filename, a.status, a.created_at, a.updated_at
      FROM applications a JOIN jobs j ON j.id = a.job_id JOIN companies c ON c.id = j.company_id
      WHERE a.applicant_id = $1 ORDER BY a.created_at DESC, a.id DESC`, [applicantId]);
   return result.rows;

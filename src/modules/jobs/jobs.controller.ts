@@ -5,6 +5,9 @@ import { JobsService } from "./jobs.service";
 
 export function jobsController(service: JobsService) {
   return {
+    mine: async (request: Request, response: Response) => {
+      response.json(await service.mine((request as AuthRequest).user!));
+    },
     list: async (request: Request, response: Response) => {
       response.json(await service.list(listJobsSchema.parse(request.query)));
     },

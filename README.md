@@ -1,6 +1,25 @@
-# Async Job Board API
+# Pathway Job Board
 
 A small production-minded backend for employers to post jobs and candidates to apply with PDF resumes. It uses Express and TypeScript, PostgreSQL for durable data, Redis for cache/rate limits, persistent local file storage for Compose development, an S3 adapter for deployment, and BullMQ for asynchronous work.
+
+## Frontend
+
+Pathway provides job discovery, applicant tracking, and a recruiter workspace. The React frontend uses TypeScript, Vite, Tailwind CSS, React Router, TanStack Query, and React Hook Form with Zod.
+
+Open [Pathway](http://localhost:5173) after starting Compose. The development seed creates six fictional jobs and a recruiter account. Sign in with `recruiter@pathway.local` and `PathwayDemo2026!` to manage the sample jobs. Register an applicant account to upload a PDF and track an application. The seed runs only when `NODE_ENV=development` and should never be used for a production database.
+
+The Compose frontend serves static assets through Nginx and proxies `/api/` to the API. Browser sign-in uses an HTTP-only, SameSite refresh cookie and keeps the access token in memory. HTTPS is required for secure cookies in production. Non-browser clients can continue using the token response flow.
+
+### Frontend development
+
+Start the API with `npm run dev` from the repository root. In another terminal run the following commands.
+
+```sh
+npm install --prefix frontend
+npm run dev --prefix frontend
+```
+
+Vite serves the UI at [localhost:5173](http://localhost:5173) and proxies API requests to port 3000. Run `npm run seed` after migrations to add sample data. Run `npm run dev:worker` in another terminal for background email delivery. Build the frontend with `npm run build --prefix frontend`.
 
 ## Run locally
 
@@ -10,7 +29,7 @@ Requirements: Docker Desktop with Compose. From the project directory:
 docker compose up --build
 ```
 
-This starts PostgreSQL, Redis, Mailpit, the API, and a separate worker. Migrations run automatically; resume files persist in a Docker volume. The API is at `http://localhost:3000`, and captured confirmation email is at `http://localhost:8025`. Stop with `Ctrl+C`; remove persisted local data with `docker compose down -v`.
+This starts the frontend, PostgreSQL, Redis, Mailpit, the API, and a separate worker. Migrations and local demo seeding run automatically. Resume files persist in a Docker volume. The API is at [localhost:3000](http://localhost:3000), and captured confirmation email is at [localhost:8025](http://localhost:8025). Stop with `Ctrl+C` or run `docker compose down`. The command `docker compose down -v` also deletes local database and resume volumes.
 
 Check status:
 
@@ -26,7 +45,8 @@ curl http://localhost:3000/health/ready
 
 ```mermaid
 flowchart LR
-  Client[Client] --> API[Express API]
+  Client[React frontend] --> Proxy[Nginx or Vite proxy]
+  Proxy --> API[Express API]
   API --> Auth[JWT auth, RBAC, validation, rate limits]
   Auth --> Modules[Auth, jobs, applications modules]
   Modules --> PG[(PostgreSQL)]
@@ -62,6 +82,8 @@ tests/                             Vitest and Supertest automated checks
 docs/openapi.yaml                  OpenAPI description at /openapi.yaml
 ```
 
+The `frontend/src` directory contains the API client, authentication state, shared components, layout, route guards, and pages for job discovery, applications, and recruiter management.
+
 ## Schema decisions
 
 - PostgreSQL is the relational source of truth. Users, companies, memberships, jobs, and applications are separate tables with foreign keys.
@@ -81,7 +103,8 @@ docs/openapi.yaml                  OpenAPI description at /openapi.yaml
 | `POST` | `/api/v1/auth/login` | Public | Get access and refresh tokens |
 | `POST` | `/api/v1/auth/refresh` | Public | Rotate refresh token |
 | `POST` | `/api/v1/auth/logout` | Public | Revoke refresh token |
-| `GET` | `/api/v1/jobs` | Public | Search open jobs with location and cursor filters |
+| `GET` | `/api/v1/jobs` | Public | Search open jobs with keyword, location and cursor filters |
+| `GET` | `/api/v1/jobs/mine` | Recruiter/admin | List managed jobs, including drafts and closed roles |
 | `GET` | `/api/v1/jobs/:jobId` | Public | Read a job |
 | `POST` | `/api/v1/jobs` | Recruiter/admin | Create a company job |
 | `PATCH` | `/api/v1/jobs/:jobId` | Recruiter/admin | Update or close an owned company job |

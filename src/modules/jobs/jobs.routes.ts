@@ -10,6 +10,7 @@ export function jobsRoutes(pool: Pool, redis: Redis, jwtSecret: string): Router 
   const service = new JobsService(pool, redis);
   const controller = jobsController(service);
   router.get("/", controller.list);
+  router.get("/mine", authenticate(jwtSecret), requireRole("recruiter", "admin"), controller.mine);
   router.get("/:jobId", controller.get);
   router.post("/", authenticate(jwtSecret), requireRole("recruiter", "admin"), controller.create);
   router.patch("/:jobId", authenticate(jwtSecret), requireRole("recruiter", "admin"), controller.update);

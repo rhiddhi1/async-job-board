@@ -40,7 +40,7 @@ export class AuthService {
     const expiresAt = new Date(Date.now() + this.config.refreshDays * 86_400_000);
     const user = await rotateRefreshToken(this.pool, digest(refreshToken), digest(nextToken), expiresAt);
     if (!user) throw new HttpError(401, "Refresh token is invalid or expired", "invalid_refresh_token");
-    return { accessToken: signAccessToken({ id: user.id, email: user.email, role: user.role }, this.config.secret, this.config.accessTtl), refreshToken: nextToken, tokenType: "Bearer" as const, expiresIn: this.config.accessTtl };
+    return { user: { id: user.id, email: user.email, name: user.name, role: user.role }, accessToken: signAccessToken({ id: user.id, email: user.email, role: user.role }, this.config.secret, this.config.accessTtl), refreshToken: nextToken, tokenType: "Bearer" as const, expiresIn: this.config.accessTtl };
   }
 
   async logout(refreshToken: string) { await revokeRefreshToken(this.pool, digest(refreshToken)); }

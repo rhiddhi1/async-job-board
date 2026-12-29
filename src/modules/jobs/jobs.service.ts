@@ -2,18 +2,18 @@ import type Redis from "ioredis";
 import type { Pool } from "pg";
 import type { AuthUser } from "../../shared/auth";
 import { HttpError } from "../../shared/errors";
-import { createJob, getJob, listOpenJobs, updateJob } from "./jobs.repository";
+import { createJob, getJob, listManagedJobs, listOpenJobs, updateJob } from "./jobs.repository";
 import { decodeJobCursor, encodeJobCursor } from "./jobs.schema";
 
 export class JobsService {
   constructor(private readonly pool: Pool, private readonly redis: Redis) {}
 
-  async list(input: { location?: string; limit: number; cursor?: string }) {
+  async list(input: { location?: string; search?: string; limit: number; cursor?: string }) {
     const cursor = input.cursor ? decodeJobCursor(input.cursor) : undefined;
     let cacheKey: string | undefined;
     try {
       const version = await this.redis.get("jobs:cache:version") ?? "0";
-      cacheKey = `jobs:v${version}:${JSON.stringify({ location: input.location?.toLowerCase(), limit: input.limit, cursor })}`;
+      cacheKey = `jobs:v${version}:${JSON.stringify({ location: input.location?.toLowerCase(), search: input.search?.toLowerCase(), limit: input.limit, cursor })}`;
       const cached = await this.redis.get(cacheKey);
       if (cached) {
         try { return JSON.parse(cached) as { items: unknown[]; nextCursor: string | null }; }
@@ -33,6 +33,10 @@ export class JobsService {
     };
     if (cacheKey) await this.redis.set(cacheKey, JSON.stringify(result), "EX", 60).catch(() => undefined);
     return result;
+  }
+
+  async mine(user: AuthUser) {
+    return { items: await listManagedJobs(this.pool, user) };
   }
 
   async get(id: string) {

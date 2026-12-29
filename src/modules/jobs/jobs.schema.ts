@@ -17,6 +17,7 @@ export const updateJobSchema = z.object({
 
 export const listJobsSchema = z.object({
   location: z.string().trim().max(160).optional(),
+  search: z.string().trim().max(160).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().max(512).optional(),
 });

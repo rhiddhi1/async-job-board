@@ -8,16 +8,29 @@ export interface JobRecord {
   created_at: Date; updated_at: Date;
 }
 
-export async function listOpenJobs(pool: Pool, input: { location?: string; limit: number; cursor?: { createdAt: string; id: string } }): Promise<JobRecord[]> {
+export async function listOpenJobs(pool: Pool, input: { location?: string; search?: string; limit: number; cursor?: { createdAt: string; id: string } }): Promise<JobRecord[]> {
   const result = await pool.query<JobRecord>(
     `SELECT j.id, j.company_id, c.name AS company_name, j.created_by, j.title, j.description, j.location, j.status, j.created_at, j.updated_at
      FROM jobs j JOIN companies c ON c.id = j.company_id
      WHERE j.status = 'open'
        AND ($1::text IS NULL OR lower(j.location) = lower($1))
        AND ($2::timestamptz IS NULL OR (j.created_at, j.id) < ($2::timestamptz, $3::uuid))
+       AND ($5::text IS NULL OR position(lower($5) in lower(j.title || ' ' || j.description || ' ' || j.location || ' ' || c.name)) > 0)
      ORDER BY j.created_at DESC, j.id DESC
      LIMIT $4`,
-    [input.location ?? null, input.cursor?.createdAt ?? null, input.cursor?.id ?? null, input.limit + 1],
+    [input.location ?? null, input.cursor?.createdAt ?? null, input.cursor?.id ?? null, input.limit + 1, input.search || null],
+  );
+  return result.rows;
+}
+
+export async function listManagedJobs(pool: Pool, user: AuthUser): Promise<JobRecord[]> {
+  const result = await pool.query<JobRecord>(
+    `SELECT j.id, j.company_id, c.name AS company_name, j.created_by, j.title, j.description, j.location, j.status, j.created_at, j.updated_at
+     FROM jobs j JOIN companies c ON c.id = j.company_id
+     WHERE $2 = 'admin' OR EXISTS (
+       SELECT 1 FROM company_members cm WHERE cm.company_id = j.company_id AND cm.user_id = $1
+     ) ORDER BY j.created_at DESC, j.id DESC`,
+    [user.id, user.role],
   );
   return result.rows;
 }

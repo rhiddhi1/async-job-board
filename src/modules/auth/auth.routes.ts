@@ -8,7 +8,7 @@ import { redisRateLimit } from "../../http/middleware";
 export function authRoutes(pool: Pool, redis: Redis, config: { secret: string; accessTtl: string; refreshDays: number }): Router {
   const router = Router();
   const service = new AuthService(pool, config);
-  const controller = authController(service);
+  const controller = authController(service, config.refreshDays);
   const limiter = redisRateLimit(redis, "rate:auth", 10, 60);
 
   router.post("/register", limiter, controller.register);

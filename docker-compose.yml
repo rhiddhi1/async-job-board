@@ -45,7 +45,7 @@ services:
 
   migrate:
     build: .
-    command: ["npm", "run", "migrate:prod"]
+    command: ["sh", "-c", "npm run migrate:prod && npm run seed:prod"]
     environment: &app-environment
       NODE_ENV: development
       DATABASE_URL: postgres://jobboard:jobboard@postgres:5432/jobboard
@@ -110,6 +110,14 @@ services:
       mailpit:
         condition: service_started
     restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      api:
+        condition: service_healthy
 
 volumes:
   postgres-data:
