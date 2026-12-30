@@ -62,6 +62,34 @@ flowchart LR
 
 The API and worker are separate processes in one codebase. HTTP handlers do validation and authentication, controllers/routes delegate to feature services, and repositories own SQL. The worker polls the outbox, adds events to BullMQ using the outbox ID as an idempotent job ID, and sends confirmation email through SMTP outside the request lifecycle. Compose routes mail to Mailpit so email can be inspected locally; direct deployment can configure SMTP credentials or an email-provider relay.
 
+### Applicant submission flow
+
+This diagram follows a resume from the job details page through submission and confirmation.
+
+```mermaid
+flowchart TD
+  A["Applicant selects a job and PDF"] --> B["React frontend<br/>POST application with access token"]
+  B --> C["Express API<br/>Check JWT, applicant role and rate limit"]
+  C --> D{"Request and PDF valid?"}
+  D -->|No| E["Return error to applicant"]
+  E --> B
+  D -->|Yes| F["Store resume<br/>Local volume or S3"]
+  F --> G["PostgreSQL transaction<br/>Insert application and outbox event"]
+  G --> H{"Transaction succeeds?"}
+  H -->|No| I["Attempt resume cleanup<br/>Return error, such as 409 for a duplicate"]
+  I --> B
+  H -->|Yes| J["Return 201 Created"]
+  J --> K["Applicant sees confirmation<br/>and can track the application"]
+
+  H -->|Committed event| L["Worker polls outbox"]
+  L --> M["BullMQ on Redis<br/>Queue confirmation job"]
+  M --> N["Worker reads application details"]
+  N --> O["SMTP sends confirmation email"]
+  O --> P["Applicant receives email"]
+```
+
+Recruiters can later update the application status. The applicant sees the latest status in **My applications**, which reads from the API and PostgreSQL. Email delivery happens after submission and may be delayed while the worker retries.
+
 ## Code map
 
 ```text
